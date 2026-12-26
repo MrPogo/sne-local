@@ -51,6 +51,7 @@
             height: 100px;
             z-index: 1;
             pointer-events: none;
+            background: transparent;
             transition: transform 0.1s linear;
         }
 
@@ -214,6 +215,8 @@
 
             .mobile-controls {
                 display: grid;
+                position: relative;
+                z-index: 3;
                 grid-template-columns: repeat(3, 56px);
                 grid-template-rows: repeat(2, 52px);
                 gap: 8px;
@@ -258,7 +261,7 @@
 <body>
 
     <div id="star-field"></div>
-    <img id="astronaut" src="astronaut.svg" alt="astronaut">
+    <img id="astronaut" src="astronaut.svg?v=2" alt="astronaut">
 
     <div class="scoreboard">
         <div class="score-item">Score: <span id="current-score">0</span></div>

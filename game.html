@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Snake - Starfield Edition</title>
+    <style>
+        :root {
+            --bg-color: #090a0f; /* Deep space navy */
+            --canvas-bg: #1e1e1e;
+            --snake-color: #00ff88;
+            --food-color: #ff4444;
+            --text-color: #ffffff;
+            --accent-color: #444444;
+            --overlay-bg: rgba(0, 0, 0, 0.85);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text-color);
+            overflow: hidden;
+        }
+
+        /* Star Field Styling */
+        #star-field {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Astronaut Styling */
+        #astronaut {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            z-index: 1;
+            pointer-events: none;
+            transition: transform 0.1s linear;
+        }
+
+        .star {
+            position: absolute;
+            border-radius: 50%;
+            animation: twinkle var(--duration) infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.3); }
+        }
+
+        .scoreboard {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 10px 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .score-item span {
+            color: var(--snake-color);
+        }
+
+        canvas {
+            position: relative;
+            z-index: 1;
+            background-color: var(--canvas-bg);
+            border: 4px solid var(--accent-color);
+            border-radius: 8px;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+        }
+
+        #game-over,
+        #start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--overlay-bg);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            border: 2px solid var(--snake-color);
+            z-index: 10;
+        }
+
+        #game-over {
+            display: none;
+        }
+
+        #start-screen h1 {
+            color: var(--snake-color);
+        }
+
+        .game-over-options button {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .game-over-options button + button {
+            margin-top: 12px;
+        }
+
+        .game-over-options button.keyboard-selected {
+            outline: 3px solid var(--text-color);
+            outline-offset: 3px;
+        }
+
+        h1 {
+            margin: 0 0 20px 0;
+            font-size: 48px;
+            color: var(--food-color);
+        }
+
+        p {
+            margin-bottom: 30px;
+            font-size: 18px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            background-color: var(--snake-color);
+            color: var(--bg-color);
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background-color: #00cc6e;
+        }
+
+        .difficulty-options {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .difficulty-options button {
+            padding: 12px 18px;
+            font-size: 16px;
+        }
+
+        .difficulty-options button[aria-pressed="true"] {
+            outline: 3px solid var(--text-color);
+            outline-offset: 3px;
+        }
+
+        .controls-hint {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="star-field"></div>
+    <img id="astronaut" src="astronaut.svg" alt="astronaut">
+
+    <div class="scoreboard">
+        <div class="score-item">Score: <span id="current-score">0</span></div>
+        <div class="score-item">High Score: <span id="high-score">0</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div id="start-screen">
+        <h1>SNAKE</h1>
+        <p>Choose your difficulty</p>
+        <div class="difficulty-options">
+            <button type="button" data-speed="140" aria-label="Easy difficulty" aria-pressed="false">EASY</button>
+            <button type="button" data-speed="100" aria-label="Normal difficulty" aria-pressed="true">NORMAL</button>
+            <button type="button" data-speed="70" aria-label="Hard difficulty" aria-pressed="false">HARD</button>
+        </div>
+        <p>Use arrow keys to choose, then press Enter</p>
+    </div>
+
+    <div id="game-over">
+        <h1>GAME OVER</h1>
+        <p>Final Score: <span id="final-score">0</span></p>
+        <div class="game-over-options">
+            <button id="restart-btn">PLAY AGAIN</button>
+            <button id="change-difficulty-btn">CHANGE DIFFICULTY</button>
+        </div>
+    </div>
+
+    <div class="controls-hint">Use Arrow Keys or WASD to Move</div>
+
+    <script>
+        // --- Star Field Generation ---
+        const starField = document.getElementById('star-field');
+        const colors = ['#ffffff', '#fff9c4', '#e1f5fe', '#fce4ec', '#e8f5e9', '#d1c4e9'];
+        
+        for (let i = 0; i < 150; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            const size = Math.random() * 3 + 1;
+            const x = Math.random() * 100;
+            const y = Math.random() * 100;
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const duration = 2 + Math.random() * 3;
+
+            star.style.left = `${x}%`;
+            star.style.top = `${y}%`;
+            star.style.width = `${size}px`;
+            star.style.height = `${size}px`;
+            star.style.backgroundColor = color;
+            star.style.setProperty('--duration', `${duration}s`);
+            starField.appendChild(star);
+        }
+
+        // --- Astronaut Animation ---
+        const astronaut = document.getElementById('astronaut');
+        const canvas = document.getElementById('gameCanvas');
+        
+        let astronautX, astronautY;
+        let targetX, targetY;
+        let velocityX = 0;
+        let velocityY = 0;
+        let lastFrame = 0;
+        let nextFlightTimer;
+        const astronautSize = 100;
+
+        function startAstronautFlight() {
+            const margin = astronautSize + 10;
+            const corners = [
+                [-margin, -margin],
+                [window.innerWidth + margin, -margin],
+                [-margin, window.innerHeight + margin],
+                [window.innerWidth + margin, window.innerHeight + margin]
+            ];
+            const startIndex = Math.floor(Math.random() * corners.length);
+            let endIndex = Math.floor(Math.random() * (corners.length - 1));
+            if (endIndex >= startIndex) endIndex++;
+
+            [astronautX, astronautY] = corners[startIndex];
+            [targetX, targetY] = corners[endIndex];
+
+            const distance = Math.hypot(targetX - astronautX, targetY - astronautY);
+            const speed = 120 + Math.random() * 80;
+            velocityX = (targetX - astronautX) / distance * speed;
+            velocityY = (targetY - astronautY) / distance * speed;
+        }
+
+        function updateAstronaut(timestamp) {
+            const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
+            lastFrame = timestamp;
+
+            const remainingX = targetX - astronautX;
+            const remainingY = targetY - astronautY;
+            const remainingDistance = Math.hypot(remainingX, remainingY);
+
+            if (remainingDistance <= Math.hypot(velocityX, velocityY) * delta) {
+                astronautX = targetX;
+                astronautY = targetY;
+                if (!nextFlightTimer) {
+                    nextFlightTimer = window.setTimeout(() => {
+                        nextFlightTimer = undefined;
+                        startAstronautFlight();
+                    }, 700 + Math.random() * 1300);
+                }
+            } else {
+                astronautX += velocityX * delta;
+                astronautY += velocityY * delta;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const isOverGame = astronautX + astronautSize > rect.left &&
+                astronautX < rect.right &&
+                astronautY + astronautSize > rect.top &&
+                astronautY < rect.bottom;
+            astronaut.style.zIndex = isOverGame ? "0" : "2";
+            astronaut.style.left = `${astronautX}px`;
+            astronaut.style.top = `${astronautY}px`;
+
+            requestAnimationFrame(updateAstronaut);
+        }
+
+        startAstronautFlight();
+        requestAnimationFrame(updateAstronaut);
+
+        // --- Game Logic ---
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('current-score');
+        const highScoreEl = document.getElementById('high-score');
+        const finalScoreEl = document.getElementById('final-score');
+        const startScreen = document.getElementById('start-screen');
+        const difficultyButtons = document.querySelectorAll('.difficulty-options button');
+        const gameOverScreen = document.getElementById('game-over');
+        const restartBtn = document.getElementById('restart-btn');
+        const changeDifficultyBtn = document.getElementById('change-difficulty-btn');
+        const gameOverOptions = [restartBtn, changeDifficultyBtn];
+        let selectedGameOverIndex = 0;
+        let selectedDifficultyIndex = 1;
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+        
+        let score = 0;
+        let highScore = localStorage.getItem('snakeHighScore') || 0;
+        let snake = [];
+        let food = { x: 0, y: 0 };
+        let dx = 1;
+        let dy = 0;
+        let nextDx = 1;
+        let nextDy = 0;
+        let speed = 100;
+        let selectedSpeed = 100;
+        let lastTime = 0;
+        let gameActive = false;
+
+        highScoreEl.textContent = highScore;
+
+        function initGame(difficultySpeed = selectedSpeed) {
+            selectedSpeed = difficultySpeed;
+            score = 0;
+            scoreEl.textContent = score;
+            snake = [
+                { x: 10, y: 10 },
+                { x: 9, y: 10 },
+                { x: 8, y: 10 }
+            ];
+            dx = 1;
+            dy = 0;
+            nextDx = 1;
+            nextDy = 0;
+            speed = selectedSpeed;
+            gameActive = true;
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            spawnFood();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function selectDifficulty(index) {
+            selectedDifficultyIndex = (index + difficultyButtons.length) % difficultyButtons.length;
+            difficultyButtons.forEach((button, buttonIndex) => {
+                button.setAttribute('aria-pressed', String(buttonIndex === selectedDifficultyIndex));
+            });
+        }
+
+        function selectGameOverOption(index, focus = false) {
+            selectedGameOverIndex = (index + gameOverOptions.length) % gameOverOptions.length;
+            gameOverOptions.forEach((button, buttonIndex) => {
+                button.classList.toggle('keyboard-selected', buttonIndex === selectedGameOverIndex);
+            });
+            if (focus) gameOverOptions[selectedGameOverIndex].focus({ preventScroll: true });
+        }
+
+        function spawnFood() {
+            let newFood;
+            while (true) {
+                newFood = {
+                    x: Math.floor(Math.random() * tileCount),
+                    y: Math.floor(Math.random() * tileCount)
+                };
+                const isOnSnake = snake.some(part => part.x === newFood.x && part.y === newFood.y);
+                if (!isOnSnake) break;
+            }
+            food = newFood;
+        }
+
+        function gameLoop(timestamp) {
+            if (!gameActive) return;
+
+            const deltaTime = timestamp - lastTime;
+            if (deltaTime > speed) {
+                lastTime = timestamp;
+                moveSnake();
+                draw();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function moveSnake() {
+            dx = nextDx;
+            dy = nextDy;
+
+            const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                return endGame();
+            }
+
+            if (snake.some(part => part.x === head.x && part.y === head.y)) {
+                return endGame();
+            }
+
+            snake.unshift(head);
+
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                scoreEl.textContent = score;
+                spawnFood();
+                if (speed > 40) speed -= 1;
+            } else {
+                snake.pop();
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = '#1e1e1e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#ff4444';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#ff4444';
+            ctx.fillRect(food.x * gridSize + 2, food.y * gridSize + 2, gridSize - 4, gridSize - 4);
+            
+            ctx.shadowBlur = 0;
+
+            snake.forEach((part, index) => {
+                ctx.fillStyle = index === 0 ? '#00ff88' : '#008855';
+                ctx.fillRect(part.x * gridSize + 1, part.y * gridSize + 1, gridSize - 2, gridSize - 2);
+            });
+        }
+
+        function endGame() {
+            gameActive = false;
+            finalScoreEl.textContent = score;
+            gameOverScreen.style.display = 'block';
+            selectGameOverOption(0);
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('snakeHighScore', highScore);
+                highScoreEl.textContent = highScore;
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            if (!gameActive && startScreen.style.display !== 'none' &&
+                ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) {
+                e.preventDefault();
+                const step = key === 'arrowleft' || key === 'arrowup' ? -1 : 1;
+                selectDifficulty(selectedDifficultyIndex + step);
+                return;
+            }
+
+            if (!gameActive && gameOverScreen.style.display === 'block' &&
+                ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) {
+                e.preventDefault();
+                const step = key === 'arrowleft' || key === 'arrowup' ? -1 : 1;
+                selectGameOverOption(selectedGameOverIndex + step, true);
+                return;
+            }
+
+            const canGoUp = nextDy === 0 && dy !== -1;
+            const canGoDown = nextDy === 0 && dy !== 1;
+            const canGoLeft = nextDx === 0 && dx !== 1;
+            const canGoRight = nextDx === 0 && dx !== -1;
+
+            if ((key === 'arrowup' || key === 'w') && canGoUp) {
+                nextDx = 0; nextDy = -1;
+            } else if ((key === 'arrowdown' || key === 's') && canGoDown) {
+                nextDx = 0; nextDy = 1;
+            } else if ((key === 'arrowleft' || key === 'a') && canGoLeft) {
+                nextDx = -1; nextDy = 0;
+            } else if ((key === 'arrowright' || key === 'd') && canGoRight) {
+                nextDx = 1; nextDy = 0;
+            } else if (key === ' ' || key === 'enter') {
+                if (!gameActive && e.target.tagName !== 'BUTTON') {
+                    e.preventDefault();
+                    if (gameOverScreen.style.display === 'block') {
+                        gameOverOptions[selectedGameOverIndex].click();
+                    } else {
+                        initGame(Number(difficultyButtons[selectedDifficultyIndex].dataset.speed));
+                    }
+                }
+            }
+        });
+
+        difficultyButtons.forEach((button, index) => {
+            button.addEventListener('click', () => {
+                selectDifficulty(index);
+                initGame(Number(button.dataset.speed));
+            });
+        });
+
+        restartBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            initGame();
+        });
+
+        changeDifficultyBtn.addEventListener('click', () => {
+            gameOverScreen.style.display = 'none';
+            startScreen.style.display = 'block';
+        });
+    </script>
+</body>
+</html>

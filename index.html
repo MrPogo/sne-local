@@ -555,6 +555,10 @@
                     await orientationEvent.requestPermission() !== 'granted') {
                     tiltStatusEl.textContent = 'Motion permission was not granted.';
                     return;
+                } else if (typeof orientationEvent.requestPermission !== 'function' &&
+                    !window.confirm('Allow motion sensor access to steer the snake by tilting your device?')) {
+                    tiltStatusEl.textContent = 'Motion permission was not granted.';
+                    return;
                 }
 
                 tiltBaseline = null;

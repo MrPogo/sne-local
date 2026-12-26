@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Modern Snake - Starfield Edition</title>
     <style>
+        html {
+            overflow-x: clip;
+        }
+
         :root {
             --bg-color: #090a0f; /* Deep space navy */
             --canvas-bg: #1e1e1e;
@@ -42,7 +46,7 @@
 
         /* Astronaut Styling */
         #astronaut {
-            position: absolute;
+            position: fixed;
             width: 100px;
             height: 100px;
             z-index: 1;

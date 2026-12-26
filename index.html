@@ -252,6 +252,29 @@
                 grid-row: 2;
             }
 
+            .tilt-controls {
+                grid-column: 1 / -1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 8px;
+                margin-top: 4px;
+            }
+
+            .tilt-controls button {
+                width: 100%;
+                min-height: 46px;
+                padding: 8px;
+                font-size: 14px;
+            }
+
+            #tilt-status {
+                min-height: 1em;
+                color: #bbb;
+                font-size: 12px;
+                text-align: center;
+            }
+
             .controls-hint {
                 margin-top: 12px;
             }
@@ -275,6 +298,10 @@
         <button class="mobile-arrow" type="button" data-direction="arrowleft" aria-label="Move left">&larr;</button>
         <button class="mobile-arrow" type="button" data-direction="arrowdown" aria-label="Move down">&darr;</button>
         <button class="mobile-arrow" type="button" data-direction="arrowright" aria-label="Move right">&rarr;</button>
+        <div class="tilt-controls">
+            <button id="tilt-controls-btn" type="button">ENABLE TILT</button>
+            <span id="tilt-status" aria-live="polite"></span>
+        </div>
     </div>
 
     <div id="start-screen">
@@ -399,6 +426,8 @@
         const finalScoreEl = document.getElementById('final-score');
         const startScreen = document.getElementById('start-screen');
         const difficultyButtons = document.querySelectorAll('.difficulty-options button');
+        const tiltControlsBtn = document.getElementById('tilt-controls-btn');
+        const tiltStatusEl = document.getElementById('tilt-status');
         const gameOverScreen = document.getElementById('game-over');
         const restartBtn = document.getElementById('restart-btn');
         const changeDifficultyBtn = document.getElementById('change-difficulty-btn');
@@ -421,6 +450,7 @@
         let selectedSpeed = 100;
         let lastTime = 0;
         let gameActive = false;
+        let tiltBaseline = null;
 
         highScoreEl.textContent = highScore;
 
@@ -480,6 +510,61 @@
             } else if ((key === 'arrowright' || key === 'd') && canGoRight) {
                 nextDx = 1;
                 nextDy = 0;
+            }
+        }
+
+        function handleDeviceOrientation(event) {
+            if (!gameActive || event.beta === null || event.gamma === null) return;
+
+            if (!tiltBaseline) {
+                tiltBaseline = { beta: event.beta, gamma: event.gamma };
+                tiltStatusEl.textContent = 'Tilt ready. Hold steady, then tilt to steer.';
+                return;
+            }
+
+            const betaTilt = event.beta - tiltBaseline.beta;
+            const gammaTilt = event.gamma - tiltBaseline.gamma;
+            const threshold = 15;
+            if (Math.max(Math.abs(betaTilt), Math.abs(gammaTilt)) < threshold) return;
+
+            if (Math.abs(gammaTilt) > Math.abs(betaTilt)) {
+                changeDirection(gammaTilt > 0 ? 'arrowright' : 'arrowleft');
+            } else {
+                changeDirection(betaTilt > 0 ? 'arrowdown' : 'arrowup');
+            }
+        }
+
+        async function toggleTiltControls() {
+            if (tiltControlsBtn.dataset.enabled === 'true') {
+                window.removeEventListener('deviceorientation', handleDeviceOrientation);
+                tiltControlsBtn.dataset.enabled = 'false';
+                tiltControlsBtn.textContent = 'ENABLE TILT';
+                tiltStatusEl.textContent = 'Tilt controls disabled.';
+                tiltBaseline = null;
+                return;
+            }
+
+            const orientationEvent = window.DeviceOrientationEvent;
+            if (!orientationEvent) {
+                tiltStatusEl.textContent = 'Tilt control is not supported by this browser.';
+                return;
+            }
+
+            try {
+                if (typeof orientationEvent.requestPermission === 'function' &&
+                    await orientationEvent.requestPermission() !== 'granted') {
+                    tiltStatusEl.textContent = 'Motion permission was not granted.';
+                    return;
+                }
+
+                tiltBaseline = null;
+                window.addEventListener('deviceorientation', handleDeviceOrientation);
+                tiltControlsBtn.dataset.enabled = 'true';
+                tiltControlsBtn.textContent = 'DISABLE TILT';
+                tiltStatusEl.textContent = 'Tilt enabled. Hold steady to calibrate.';
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                tiltStatusEl.textContent = `Could not enable tilt controls: ${message}`;
             }
         }
 
@@ -602,6 +687,8 @@
                 changeDirection(button.dataset.direction);
             });
         });
+
+        tiltControlsBtn.addEventListener('click', toggleTiltControls);
 
         difficultyButtons.forEach((button, index) => {
             button.addEventListener('click', () => {
